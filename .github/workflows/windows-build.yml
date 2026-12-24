@@ -43,6 +43,22 @@ jobs:
           Get-Content package.json
           npm run
 
+      - name: Apply FFmpeg release URL validation compatibility fix
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
+          $source = Get-Content -LiteralPath $scriptPath -Raw
+          $pattern = '(?m)^\s*if \(\$selectedAsset\.browser_download_url -notmatch.*Unexpected FFmpeg download host or path; refusing download\.\' \}\s*\r?\n'
+          $replacement = @'
+          $downloadUri = [Uri]$selectedAsset.browser_download_url
+          Write-Host "FFmpeg asset URL: $($downloadUri.AbsoluteUri)"
+          if ($downloadUri.Scheme -ne 'https' -or $downloadUri.Host -ne 'github.com' -or -not $downloadUri.AbsolutePath.StartsWith('/BtbN/FFmpeg-Builds/releases/download/')) { throw "Unexpected FFmpeg asset URL: $($downloadUri.AbsoluteUri)" }
+          '@
+          $updated = [regex]::Replace($source, $pattern, $replacement.Trim() + "`r`n", 1)
+          if ($updated -eq $source) { throw 'Could not locate the exact FFmpeg URL validation statement; no patch applied.' }
+          Set-Content -LiteralPath $scriptPath -Value $updated -Encoding utf8
+          Write-Host 'Updated FFmpeg URL validation.'
       - name: Build Windows installer
         shell: pwsh
         run: |
