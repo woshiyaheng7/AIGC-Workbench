@@ -67,6 +67,25 @@ jobs:
           Set-Content -LiteralPath $scriptPath -Value $source -Encoding utf8
           Write-Host 'Using the two-argument .NET ZIP extraction API supported by the Windows runner.'
 
+      - name: Replace unavailable PowerShell hash cmdlet with .NET SHA256
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
+          $source = Get-Content -LiteralPath $scriptPath -Raw
+          $old = '        $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash'
+          $new = @'
+                  $sha256 = [System.Security.Cryptography.SHA256]::Create()
+                  try {
+                    $stream = [System.IO.File]::OpenRead($archive)
+                    try { $actual = ([BitConverter]::ToString($sha256.ComputeHash($stream)) -replace '-', '') } finally { $stream.Dispose() }
+                  } finally { $sha256.Dispose() }
+          '@
+          if (-not $source.Contains($old)) { throw 'Expected SHA256 command was not found in build script; no patch applied.' }
+          $source = $source.Replace($old, $new.TrimEnd())
+          Set-Content -LiteralPath $scriptPath -Value $source -Encoding utf8
+          Write-Host 'Replaced Get-FileHash with .NET SHA256 streaming calculation.'
+
       - name: Build Windows installer
         shell: pwsh
         run: |
