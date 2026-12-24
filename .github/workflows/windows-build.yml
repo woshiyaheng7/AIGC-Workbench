@@ -1,0 +1,68 @@
+name: Windows Build
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'AIGC工作台-*-源码.zip'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate and extract source archive
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -File -Filter 'AIGC工作台-*-源码.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $archive) { throw 'No AIGC source ZIP found in repository root.' }
+          $source = Join-Path $env:RUNNER_TEMP 'aigc-source'
+          New-Item -ItemType Directory -Force -Path $source | Out-Null
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath $source -Force
+          if (-not (Test-Path (Join-Path $source 'package.json'))) {
+            $nested = Get-ChildItem -Path $source -Filter package.json -File -Recurse | Select-Object -First 1
+            if (-not $nested) { throw 'package.json was not found inside source archive.' }
+            $source = $nested.DirectoryName
+          }
+          "AIGC_SOURCE_DIR=$source" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          npm run dist:win
+
+      - name: Upload Windows installer
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIGC-Workbench-Windows-Installer
+          path: ${{ env.AIGC_SOURCE_DIR }}/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIGC-Workbench-Build-Logs
+          path: |
+            ${{ env.AIGC_SOURCE_DIR }}/build-logs/**
+            ${{ env.AIGC_SOURCE_DIR }}/BUILD_DIAGNOSTIC_*.md
+          if-no-files-found: warn
+          retention-days: 14
