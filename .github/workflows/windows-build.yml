@@ -49,7 +49,8 @@ jobs:
           Set-Location $env:AIGC_SOURCE_DIR
           $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
           if (-not (Test-Path -LiteralPath $scriptPath)) { throw 'Windows build script is missing.' }
-          $lines = Get-Content -LiteralPath $scriptPath
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          $lines = $utf8.GetString([System.IO.File]::ReadAllBytes($scriptPath)) -split "`r?`n"
           $filtered = @($lines | Where-Object { $_ -notmatch 'Unexpected FFmpeg download host or path; refusing download' })
           if ($filtered.Count -eq $lines.Count) { throw 'Expected obsolete FFmpeg URL guard was not found; no source change applied.' }
           Set-Content -LiteralPath $scriptPath -Value $filtered -Encoding utf8
