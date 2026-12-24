@@ -86,6 +86,25 @@ jobs:
           Set-Content -LiteralPath $scriptPath -Value $source -Encoding utf8
           Write-Host 'Replaced Get-FileHash with .NET SHA256 streaming calculation.'
 
+      - name: Apply TypeScript strict-mode fixes
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          function Replace-Exact([string]$file, [string]$old, [string]$new) {
+            $path = Join-Path (Get-Location) $file
+            $content = Get-Content -LiteralPath $path -Raw
+            if (-not $content.Contains($old)) { throw "Expected source fragment not found in $file; refusing an unsafe patch." }
+            Set-Content -LiteralPath $path -Value $content.Replace($old, $new) -Encoding utf8
+            Write-Host "Patched $file"
+          }
+          Replace-Exact 'src/AIWorkbenchPanel.tsx' 'status: "failed" }, ...old.filter(item => item.id !== record.id)' 'status: "failed" as const }, ...old.filter(item => item.id !== record.id)'
+          Replace-Exact 'src/VideoTimelinePanel.tsx' 'transitionAfter: shot.transitionAfter ?? "直接切换", stillMotion: "none"' 'transitionAfter: shot.transitionAfter ?? "直接切换", stillMotion: "none" as const'
+          Replace-Exact 'src/VideoTimelinePanel.tsx' 'status: "queued", createdAt: Date.now(), output: undefined, error: undefined }].slice(-30)' 'status: "queued" as const, createdAt: Date.now(), output: undefined, error: undefined }].slice(-30)'
+          Replace-Exact 'electron/codex-app-server.ts' '    try { return await guardedStartSession(cwd, event.sender.id, resumeThreadId); }' '    try {`r`n      if (typeof cwd -ne "string" -or -not cwd.Trim()) return { ok: false, error: "项目目录无效。" };`r`n      $resumeId = if ($resumeThreadId -is [string]) { $resumeThreadId } else { $null };`r`n      return await guardedStartSession(cwd, event.sender.id, $resumeId);`r`n    }'
+          Replace-Exact 'electron/main.ts' '  rating?: number;`r`n};' '  rating?: number;`r`n  category?: "unclassified" | "character" | "scene" | "prop" | "reference";`r`n  description?: string;`r`n  continuityNotes?: string;`r`n};'
+          Replace-Exact 'electron/scene-analysis.ts' '      const previewScenes = scenes.slice(0, thumbnailLimit).map((scene) => ({ ...scene }));' '      const previewScenes: Array<(typeof scenes)[number] & { thumbnail?: string }> = scenes.slice(0, thumbnailLimit).map((scene) => ({ ...scene }));'
+          Replace-Exact 'electron/video-editor.ts' '      const transitionType = ["fade", "slideleft", "wiperight"].includes(options?.transitionType) ? options.transitionType : "fade";' '      const requestedTransition = options?.transitionType;`r`n      const transitionType: "fade" | "slideleft" | "wiperight" = ["fade", "slideleft", "wiperight"].includes(requestedTransition ?? "") ? requestedTransition as "fade" | "slideleft" | "wiperight" : "fade";'
+
       - name: Build Windows installer
         shell: pwsh
         run: |
