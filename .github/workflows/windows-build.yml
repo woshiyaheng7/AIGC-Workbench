@@ -3,9 +3,6 @@ name: Windows Build
 on:
   push:
     branches: [main, master]
-    paths:
-      - 'AIGC工作台-*-源码.zip'
-      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
 permissions:
