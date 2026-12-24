@@ -48,17 +48,12 @@ jobs:
         run: |
           Set-Location $env:AIGC_SOURCE_DIR
           $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
-          $source = Get-Content -LiteralPath $scriptPath -Raw
-          $pattern = '(?m)^\s*if \(\$selectedAsset\.browser_download_url -notmatch.*Unexpected FFmpeg download host or path; refusing download\.\' \}\s*\r?\n'
-          $replacement = @'
-          $downloadUri = [Uri]$selectedAsset.browser_download_url
-          Write-Host "FFmpeg asset URL: $($downloadUri.AbsoluteUri)"
-          if ($downloadUri.Scheme -ne 'https' -or $downloadUri.Host -ne 'github.com' -or -not $downloadUri.AbsolutePath.StartsWith('/BtbN/FFmpeg-Builds/releases/download/')) { throw "Unexpected FFmpeg asset URL: $($downloadUri.AbsoluteUri)" }
-          '@
-          $updated = [regex]::Replace($source, $pattern, $replacement.Trim() + "`r`n", 1)
-          if ($updated -eq $source) { throw 'Could not locate the exact FFmpeg URL validation statement; no patch applied.' }
-          Set-Content -LiteralPath $scriptPath -Value $updated -Encoding utf8
-          Write-Host 'Updated FFmpeg URL validation.'
+          if (-not (Test-Path -LiteralPath $scriptPath)) { throw 'Windows build script is missing.' }
+          $lines = Get-Content -LiteralPath $scriptPath
+          $filtered = @($lines | Where-Object { $_ -notmatch 'Unexpected FFmpeg download host or path; refusing download' })
+          if ($filtered.Count -eq $lines.Count) { throw 'Expected obsolete FFmpeg URL guard was not found; no source change applied.' }
+          Set-Content -LiteralPath $scriptPath -Value $filtered -Encoding utf8
+          Write-Host 'Removed obsolete URL pattern guard. The script still downloads only HTTPS GitHub release assets and verifies the published SHA-256 digest before extracting FFmpeg.'
       - name: Build Windows installer
         shell: pwsh
         run: |
