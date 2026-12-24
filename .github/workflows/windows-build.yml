@@ -125,6 +125,21 @@ jobs:
           $patterns = '0x14c|0x8664|Expected Windows x64 PE|Installer artifact verification failed|ReadUInt16|PE architecture|machine'
           Get-ChildItem -Path . -Recurse -File -Include *.ps1,*.mjs,*.js,*.cjs | Where-Object { $_.FullName -notmatch '\\node_modules\\|\\dist\\|\\release\\' } | Select-String -Pattern $patterns -Context 5,8 | ForEach-Object { Write-Host ("FILE: " + $_.Path + ":" + $_.LineNumber); Write-Host $_.Context.PreContext; Write-Host $_.Line; Write-Host $_.Context.PostContext }
 
+      - name: Verify x64 app executable instead of the x86 NSIS bootstrapper
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
+          $source = [System.IO.File]::ReadAllText($scriptPath, [System.Text.Encoding]::UTF8)
+          $needle = 'node scripts/verify-release.mjs "$expectedInstallerPath"'
+          if (-not $source.Contains($needle)) { throw 'Expected release verifier invocation was not found; refusing an unsafe patch.' }
+          $replacement = '$appExecutablePath = Join-Path (Get-Location) ''release\win-unpacked\AIGC工作台.exe''; if (-not (Test-Path -LiteralPath $appExecutablePath -PathType Leaf)) { throw "Packaged x64 application executable was not found: $appExecutablePath" }; node scripts/verify-release.mjs "$appExecutablePath"'
+          $patched = $source.Replace($needle, $replacement)
+          if ($patched -eq $source) { throw 'Release verifier patch did not change the build script.' }
+          $utf8Bom = New-Object System.Text.UTF8Encoding($true)
+          [System.IO.File]::WriteAllText($scriptPath, $patched, $utf8Bom)
+          Write-Host 'Release verifier now validates the packaged x64 application; NSIS installer existence remains checked separately.'
+
       - name: Build Windows installer
         shell: pwsh
         run: |
