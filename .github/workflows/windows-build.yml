@@ -107,6 +107,17 @@ jobs:
           Replace-Exact 'electron/scene-analysis.ts' '      const previewScenes = scenes.slice(0, thumbnailLimit).map((scene) => ({ ...scene }));' '      const previewScenes: Array<(typeof scenes)[number] & { thumbnail?: string }> = scenes.slice(0, thumbnailLimit).map((scene) => ({ ...scene }));'
           Replace-Exact 'electron/video-editor.ts' '      const transitionType = ["fade", "slideleft", "wiperight"].includes(options?.transitionType) ? options.transitionType : "fade";' ('      const requestedTransition = options?.transitionType;' + $nl + '      const transitionType: "fade" | "slideleft" | "wiperight" = ["fade", "slideleft", "wiperight"].includes(requestedTransition ?? "") ? requestedTransition as "fade" | "slideleft" | "wiperight" : "fade";')
 
+      - name: Preserve UTF-8 BOM for Windows PowerShell build script
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
+          if (-not (Test-Path -LiteralPath $scriptPath)) { throw 'Windows build script is missing.' }
+          $source = [System.IO.File]::ReadAllText($scriptPath, [System.Text.Encoding]::UTF8)
+          $utf8Bom = New-Object System.Text.UTF8Encoding($true)
+          [System.IO.File]::WriteAllText($scriptPath, $source, $utf8Bom)
+          Write-Host 'Rewrote build script as UTF-8 with BOM so Windows PowerShell 5.1 preserves Chinese artifact names.'
+
       - name: Build Windows installer
         shell: pwsh
         run: |
