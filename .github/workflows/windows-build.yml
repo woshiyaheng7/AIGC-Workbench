@@ -118,6 +118,13 @@ jobs:
           [System.IO.File]::WriteAllText($scriptPath, $source, $utf8Bom)
           Write-Host 'Rewrote build script as UTF-8 with BOM so Windows PowerShell 5.1 preserves Chinese artifact names.'
 
+      - name: Inspect installer PE architecture verifier
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
+          Select-String -LiteralPath $scriptPath -Pattern '0x8664|Expected Windows x64 PE|machine' -Context 4,6 | ForEach-Object { $_.ToString(); $_.Context.PreContext; $_.Context.PostContext }
+
       - name: Build Windows installer
         shell: pwsh
         run: |
