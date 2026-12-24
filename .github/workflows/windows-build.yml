@@ -118,12 +118,12 @@ jobs:
           [System.IO.File]::WriteAllText($scriptPath, $source, $utf8Bom)
           Write-Host 'Rewrote build script as UTF-8 with BOM so Windows PowerShell 5.1 preserves Chinese artifact names.'
 
-      - name: Inspect installer PE architecture verifier
+      - name: Locate installer architecture validation code
         shell: pwsh
         run: |
           Set-Location $env:AIGC_SOURCE_DIR
-          $scriptPath = Join-Path (Get-Location) 'scripts/build-windows.ps1'
-          Select-String -LiteralPath $scriptPath -Pattern '0x8664|Expected Windows x64 PE|machine' -Context 4,6 | ForEach-Object { $_.ToString(); $_.Context.PreContext; $_.Context.PostContext }
+          $patterns = '0x14c|0x8664|Expected Windows x64 PE|Installer artifact verification failed|ReadUInt16|PE architecture|machine'
+          Get-ChildItem -Path . -Recurse -File -Include *.ps1,*.mjs,*.js,*.cjs | Where-Object { $_.FullName -notmatch '\\node_modules\\|\\dist\\|\\release\\' } | Select-String -Pattern $patterns -Context 5,8 | ForEach-Object { Write-Host ("FILE: " + $_.Path + ":" + $_.LineNumber); Write-Host $_.Context.PreContext; Write-Host $_.Line; Write-Host $_.Context.PostContext }
 
       - name: Build Windows installer
         shell: pwsh
