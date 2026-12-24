@@ -19,7 +19,7 @@ jobs:
       - name: Locate and extract source archive
         shell: pwsh
         run: |
-          $archive = Get-ChildItem -File -Filter 'AIGC工作台-*-源码.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $archive = Get-ChildItem -File -Filter 'AIGC工作台-*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $archive) { throw 'No AIGC source ZIP found in repository root.' }
           $source = Join-Path $env:RUNNER_TEMP 'aigc-source'
           New-Item -ItemType Directory -Force -Path $source | Out-Null
@@ -35,8 +35,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: '**/package-lock.json'
+
+      - name: Verify extracted project scripts
+        shell: pwsh
+        run: |
+          Set-Location $env:AIGC_SOURCE_DIR
+          Get-Content package.json
+          npm run
 
       - name: Build Windows installer
         shell: pwsh
